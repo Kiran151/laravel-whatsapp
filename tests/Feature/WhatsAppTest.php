@@ -1,0 +1,301 @@
+
+<?php
+
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use kiran99\LaraWhatsApp\Exceptions\WhatsAppConfigurationException;
+use kiran99\LaraWhatsApp\Exceptions\WhatsAppException;
+use kiran99\LaraWhatsApp\Facades\WhatsApp;
+use kiran99\LaraWhatsApp\WhatsAppService;
+
+beforeEach(function () {
+    config()->set('whatsapp.access_token', 'test-access-token');
+    config()->set('whatsapp.phone_number_id', '123456789');
+    config()->set('whatsapp.api_version', 'v23.0');
+});
+
+/*
+|--------------------------------------------------------------------------
+| 1. TEXT MESSAGING
+|--------------------------------------------------------------------------
+*/
+
+it('sends a text message successfully', function () {
+    Http::fake([
+        'graph.facebook.com/*' => Http::response([
+            'messaging_product' => 'whatsapp',
+            'messages' => [
+                ['id' => 'wamid.test123'],
+            ],
+        ], 200),
+    ]);
+
+    $response = WhatsApp::sendText(
+        '919876543210',
+        'Hello from Laravel!'
+    );
+
+    expect($response)
+        ->toHaveKey('messages')
+        ->and($response['messages'][0]['id'])
+        ->toBe('wamid.test123');
+
+    Http::assertSent(function (Request $request) {
+        return $request->url() ===
+            'https://graph.facebook.com/v23.0/123456789/messages'
+            && $request->method() === 'POST'
+            && $request->hasHeader(
+                'Authorization',
+                'Bearer test-access-token'
+            )
+            && $request['messaging_product'] === 'whatsapp'
+            && $request['to'] === '919876543210'
+            && $request['type'] === 'text'
+            && $request['text']['body'] === 'Hello from Laravel!';
+    });
+});
+
+it('rejects an empty recipient number', function () {
+    expect(
+        fn() => WhatsApp::sendText('', 'Hello')
+    )->toThrow(WhatsAppException::class);
+});
+
+it('rejects an invalid recipient number', function () {
+    expect(
+        fn() => WhatsApp::sendText('abc123', 'Hello')
+    )->toThrow(WhatsAppException::class);
+});
+
+it('rejects an empty text message', function () {
+    expect(
+        fn() => WhatsApp::sendText('919876543210', '')
+    )->toThrow(WhatsAppException::class);
+});
+
+
+/*
+|--------------------------------------------------------------------------
+| 2. TEMPLATE MESSAGING
+|--------------------------------------------------------------------------
+*/
+
+it('sends a template message with parameters', function () {
+    Http::fake([
+        'graph.facebook.com/*' => Http::response([
+            'messaging_product' => 'whatsapp',
+            'messages' => [
+                ['id' => 'wamid.template123'],
+            ],
+        ], 200),
+    ]);
+
+    $response = WhatsApp::sendTemplate(
+        '919876543210',
+        'order_ready',
+        'en_US',
+        ['Kiran', 'ORD-1001']
+    );
+
+    expect($response)
+        ->toHaveKey('messages')
+        ->and($response['messages'][0]['id'])
+        ->toBe('wamid.template123');
+
+    Http::assertSent(function (Request $request) {
+        return $request->url() ===
+            'https://graph.facebook.com/v23.0/123456789/messages'
+            && $request['messaging_product'] === 'whatsapp'
+            && $request['to'] === '919876543210'
+            && $request['type'] === 'template'
+            && $request['template']['name'] === 'order_ready'
+            && $request['template']['language']['code'] === 'en_US'
+            && $request['template']['components'][0]['type'] === 'body'
+            && $request['template']['components'][0]['parameters'][0]['type'] === 'text'
+            && $request['template']['components'][0]['parameters'][0]['text'] === 'Kiran'
+            && $request['template']['components'][0]['parameters'][1]['text'] === 'ORD-1001';
+    });
+});
+
+it('sends a template message without parameters', function () {
+    Http::fake([
+        'graph.facebook.com/*' => Http::response([
+            'messaging_product' => 'whatsapp',
+            'messages' => [
+                ['id' => 'wamid.template456'],
+            ],
+        ], 200),
+    ]);
+
+    WhatsApp::sendTemplate(
+        '919876543210',
+        'welcome_message',
+        'en_US'
+    );
+
+    Http::assertSent(function (Request $request) {
+        return $request['type'] === 'template'
+            && $request['template']['name'] === 'welcome_message'
+            && $request['template']['language']['code'] === 'en_US'
+            && ! isset($request['template']['components']);
+    });
+});
+
+/*
+ * These two tests require sendTemplate() in WhatsAppService
+ * to validate its template name and language code.
+ */
+
+it('rejects an empty template name', function () {
+    expect(
+        fn() => WhatsApp::sendTemplate(
+            '919876543210',
+            '',
+            'en_US'
+        )
+    )->toThrow(WhatsAppException::class);
+});
+
+it('rejects an empty template language code', function () {
+    expect(
+        fn() => WhatsApp::sendTemplate(
+            '919876543210',
+            'order_ready',
+            ''
+        )
+    )->toThrow(WhatsAppException::class);
+});
+
+
+/*
+|--------------------------------------------------------------------------
+| 3. CONFIGURATION
+|--------------------------------------------------------------------------
+*/
+
+it('throws an exception when the access token is missing', function () {
+    config()->set('whatsapp.access_token', null);
+
+    expect(
+        fn() => app(WhatsAppService::class)
+    )->toThrow(WhatsAppConfigurationException::class);
+});
+
+it('throws an exception when the phone number ID is missing', function () {
+    config()->set('whatsapp.phone_number_id', null);
+
+    expect(
+        fn() => app(WhatsAppService::class)
+    )->toThrow(WhatsAppConfigurationException::class);
+});
+
+
+/*
+|--------------------------------------------------------------------------
+| 4. WHATSAPP API ERROR HANDLING
+|--------------------------------------------------------------------------
+*/
+
+it('throws an exception when the API returns 401', function () {
+    Http::fake([
+        'graph.facebook.com/*' => Http::response([
+            'error' => [
+                'message' => 'Invalid access token.',
+            ],
+        ], 401),
+    ]);
+
+    expect(
+        fn() => WhatsApp::sendText(
+            '919876543210',
+            'Hello'
+        )
+    )
+        ->toThrow(WhatsAppException::class, 'Invalid access token.');
+});
+
+it('throws an exception when the API returns 400', function () {
+    Http::fake([
+        'graph.facebook.com/*' => Http::response([
+            'error' => [
+                'message' => 'Invalid parameter.',
+            ],
+        ], 400),
+    ]);
+
+    expect(
+        fn() => WhatsApp::sendText(
+            '919876543210',
+            'Hello'
+        )
+    )
+        ->toThrow(WhatsAppException::class, 'Invalid parameter.');
+});
+
+it('throws an exception when the API returns 500', function () {
+    Http::fake([
+        'graph.facebook.com/*' => Http::response([
+            'error' => [
+                'message' => 'Internal server error.',
+            ],
+        ], 500),
+    ]);
+
+    expect(
+        fn() => WhatsApp::sendText(
+            '919876543210',
+            'Hello'
+        )
+    )
+        ->toThrow(WhatsAppException::class, 'Internal server error.');
+});
+
+it('throws an exception when template sending fails', function () {
+    Http::fake([
+        'graph.facebook.com/*' => Http::response([
+            'error' => [
+                'message' => 'Template does not exist.',
+            ],
+        ], 400),
+    ]);
+
+    expect(
+        fn() => WhatsApp::sendTemplate(
+            '919876543210',
+            'unknown_template',
+            'en_US'
+        )
+    )
+        ->toThrow(WhatsAppException::class, 'Template does not exist.');
+});
+
+
+/*
+|--------------------------------------------------------------------------
+| 5. SERVICE AND FACADE
+|--------------------------------------------------------------------------
+*/
+
+it('can resolve the WhatsApp service from the container', function () {
+    expect(app(WhatsAppService::class))
+        ->toBeInstanceOf(WhatsAppService::class);
+});
+
+it('can send a message through the facade', function () {
+    Http::fake([
+        'graph.facebook.com/*' => Http::response([
+            'messaging_product' => 'whatsapp',
+            'messages' => [
+                ['id' => 'wamid.facade123'],
+            ],
+        ], 200),
+    ]);
+
+    $response = WhatsApp::sendText(
+        '919876543210',
+        'Sent through the facade'
+    );
+
+    expect($response['messages'][0]['id'])
+        ->toBe('wamid.facade123');
+});
