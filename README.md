@@ -26,7 +26,7 @@ composer require kiran99/laravel-whatsapp
 Publish the configuration file:
 
 ```bash
-php artisan vendor:publish --tag=laravel-whatsapp-config
+php artisan vendor:publish --tag=whatsapp-config
 ```
 
 ## Configuration
