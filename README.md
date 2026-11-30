@@ -6,6 +6,7 @@ A simple Laravel package for sending WhatsApp messages using the official WhatsA
 
 - Send text messages
 - Send template messages
+- Laravel Notification channel integration
 - Easy environment-based configuration
 - Dedicated exceptions for API and configuration errors
 
@@ -73,6 +74,75 @@ Use an approved template name, its configured language code, and parameters matc
 
 Phone numbers should use international format with digits only, without spaces or a leading `+`.
 
+## Laravel Notifications
+
+You can also send WhatsApp messages using Laravel's built-in Notification system.
+
+### 1. Configure the WhatsApp phone number
+
+Add the `routeNotificationForWhatsApp()` method to your User model:
+
+```php
+public function routeNotificationForWhatsApp(): ?string
+{
+    return $this->phone;
+}
+```
+
+Replace `phone` with the appropriate attribute in your model.
+
+### 2. Create a notification
+
+```bash
+php artisan make:notification OrderReadyNotification
+```
+
+### 3. Send a text notification
+
+Inside `OrderReadyNotification.php`:
+
+```php
+use Illuminate\Notifications\Notification;
+use kiran99\LaraWhatsApp\Channels\WhatsAppChannel;
+use kiran99\LaraWhatsApp\Messages\WhatsAppMessage;
+
+class OrderReadyNotification extends Notification
+{
+    public function via($notifiable): array
+    {
+        return [WhatsAppChannel::class];
+    }
+
+    public function toWhatsApp($notifiable): WhatsAppMessage
+    {
+        return WhatsAppMessage::text('Your order is ready!');
+    }
+}
+```
+
+Send the notification:
+
+```php
+$user->notify(new OrderReadyNotification());
+```
+
+### 4. Send a template notification
+
+You can also use approved WhatsApp templates:
+
+```php
+public function toWhatsApp($notifiable): WhatsAppMessage
+{
+    return WhatsAppMessage::template(
+        'order_ready',
+        'en_US',
+        ['Kiran', 'ORD-1001']
+    );
+}
+```
+
+The parameters should match the variables configured in your WhatsApp template.
+
 ## Error Handling
 
 The package provides two exceptions:
@@ -81,6 +151,7 @@ The package provides two exceptions:
 - `WhatsAppException` — WhatsApp API or request errors.
 
 ```php
+use kiran99\LaraWhatsApp\Facades\WhatsApp;
 use kiran99\LaraWhatsApp\Exceptions\WhatsAppException;
 use kiran99\LaraWhatsApp\Exceptions\WhatsAppConfigurationException;
 
