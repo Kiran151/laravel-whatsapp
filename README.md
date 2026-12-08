@@ -51,7 +51,7 @@ You can find your access token and phone number ID in your Meta Developer App.
 ### Send a text message
 
 ```php
-use WhatsApp;
+use kiran99\LaraWhatsApp\Facades\WhatsApp;
 
 $response = WhatsApp::sendText(
     to: '919876543210',
@@ -64,7 +64,7 @@ The phone number must include the country code without `+` or spaces.
 ### Send a template message
 
 ```php
-use WhatsApp;
+use kiran99\LaraWhatsApp\Facades\WhatsApp;
 
 $response = WhatsApp::sendTemplate(
     to: '919876543210',
