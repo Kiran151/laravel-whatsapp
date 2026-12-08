@@ -36,11 +36,14 @@ class WhatsAppClient
         return $response->json();
     }
 
+
     public function sendTemplate(
         string $to,
         string $templateName,
         string $languageCode = 'en_US',
-        array $parameters = [],
+        array $header = [],
+        array $body = [],
+        array $buttons = [],
     ): array {
         $url = "https://graph.facebook.com/{$this->apiVersion}/{$this->phoneNumberId}/messages";
 
@@ -51,19 +54,87 @@ class WhatsAppClient
             ],
         ];
 
-        if ($parameters !== []) {
-            $template['components'] = [
-                [
-                    'type' => 'body',
-                    'parameters' => array_map(
-                        fn(string $parameter) => [
-                            'type' => 'text',
-                            'text' => $parameter,
-                        ],
-                        $parameters
-                    ),
-                ],
+        $components = [];
+
+        // Header parameters
+        if ($header !== []) {
+            $components[] = [
+                'type' => 'header',
+                'parameters' => array_map(
+                    fn(string $value) => [
+                        'type' => 'text',
+                        'text' => $value,
+                    ],
+                    $header
+                ),
             ];
+        }
+
+        // Body parameters
+        if ($body !== []) {
+            $components[] = [
+                'type' => 'body',
+                'parameters' => array_map(
+                    fn(string $value) => [
+                        'type' => 'text',
+                        'text' => $value,
+                    ],
+                    $body
+                ),
+            ];
+        }
+
+        // Button parameters
+        foreach ($buttons as $button) {
+            $type = $button['type'] ?? null;
+            $index = $button['index'] ?? null;
+            $buttonParameters = $button['parameters'] ?? [];
+
+            if (! in_array($type, ['url', 'quick_reply'], true)) {
+                throw new WhatsAppException(
+                    'Unsupported WhatsApp button type.'
+                );
+            }
+
+            if (
+                ! is_int($index) &&
+                !(is_string($index) && ctype_digit($index))
+            ) {
+                throw new WhatsAppException(
+                    'WhatsApp button index must be a non-negative integer.'
+                );
+            }
+
+            if (! is_array($buttonParameters) || $buttonParameters === []) {
+                throw new WhatsAppException(
+                    'WhatsApp button parameters cannot be empty.'
+                );
+            }
+
+            $components[] = [
+                'type' => 'button',
+                'sub_type' => $type,
+                'index' => (string) $index,
+                'parameters' => array_map(
+                    function (string $parameter) use ($type) {
+                        return match ($type) {
+                            'url' => [
+                                'type' => 'text',
+                                'text' => $parameter,
+                            ],
+                            'quick_reply' => [
+                                'type' => 'payload',
+                                'payload' => $parameter,
+                            ],
+                        };
+                    },
+                    $buttonParameters
+                ),
+            ];
+        }
+
+        if ($components !== []) {
+            $template['components'] = $components;
         }
 
         $response = Http::withToken($this->accessToken)

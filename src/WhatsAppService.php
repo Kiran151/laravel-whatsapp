@@ -61,7 +61,9 @@ class WhatsAppService
         string $to,
         string $templateName,
         string $languageCode = 'en_US',
-        array $parameters = [],
+        array $header = [],
+        array $body = [],
+        array $buttons = []
     ): array {
         if (trim($to) === '') {
             throw new WhatsAppException(
@@ -87,6 +89,6 @@ class WhatsAppService
             );
         }
 
-        return $this->client->sendTemplate($to, $templateName, $languageCode, $parameters);
+        return $this->client->sendTemplate($to, $templateName, $languageCode, $header, $body, $buttons);
     }
 }

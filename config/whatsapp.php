@@ -1,6 +1,5 @@
 <?php
 
-// config for kiran99/LaraWhatsapp
 return [
 
     'access_token' => env('WHATSAPP_ACCESS_TOKEN'),

@@ -44,7 +44,9 @@ class WhatsAppChannel
                 $phoneNumber,
                 $message->name,
                 $message->language,
-                $message->parameters
+                $message->header,
+                $message->body,
+                $message->buttons
             ),
 
             default => throw new InvalidArgumentException(

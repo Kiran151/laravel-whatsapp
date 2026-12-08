@@ -4,21 +4,25 @@ A simple Laravel package for sending WhatsApp messages using the official WhatsA
 
 ## Features
 
-- Send text messages
-- Send template messages
+- Send WhatsApp text messages
+- Send WhatsApp template messages
+- Support dynamic text headers and body parameters
+- Support dynamic URL buttons
+- Support Quick Reply buttons
 - Laravel Notification channel integration
-- Easy environment-based configuration
-- Dedicated exceptions for API and configuration errors
+- Configuration through environment variables
+- Custom exceptions for configuration and API errors
 
 ## Requirements
 
 - PHP 8.3+
-- Laravel 11, 12, or 13, according to the package's Composer constraints
-- A Meta developer app configured with WhatsApp Cloud API access
+- Laravel 11, 12, or 13
+- A Meta WhatsApp Business account
+- WhatsApp Cloud API access token and phone number ID
 
 ## Installation
 
-Install the package via Composer:
+Install the package using Composer:
 
 ```bash
 composer require kiran99/laravel-whatsapp
@@ -32,55 +36,154 @@ php artisan vendor:publish --tag=whatsapp-config
 
 ## Configuration
 
-Add your credentials to the `.env` file:
+Add the following variables to your `.env` file:
 
-```dotenv
+```env
 WHATSAPP_ACCESS_TOKEN=your_access_token
 WHATSAPP_PHONE_NUMBER_ID=your_phone_number_id
 WHATSAPP_API_VERSION=v22.0
 ```
 
-Replace the example values with your actual Meta credentials and a supported Graph API version.
+You can find your access token and phone number ID in your Meta Developer App.
 
 ## Usage
-
-Import the facade:
-
-```php
-use kiran99\LaraWhatsApp\Facades\WhatsApp;
-```
 
 ### Send a text message
 
 ```php
+use WhatsApp;
+
 $response = WhatsApp::sendText(
-    '919876543210',
-    'Hello from Laravel!'
+    to: '919876543210',
+    message: 'Hello! Welcome to our service.'
 );
 ```
+
+The phone number must include the country code without `+` or spaces.
 
 ### Send a template message
 
 ```php
+use WhatsApp;
+
 $response = WhatsApp::sendTemplate(
-    '919876543210',
-    'order_ready',
-    'en_US',
-    ['Kiran', 'ORD-1001']
+    to: '919876543210',
+    templateName: 'order_confirmation',
+    languageCode: 'en_US',
+    body: [
+        'Kiran',
+        'ORD-1001',
+    ],
 );
 ```
 
-Use an approved template name, its configured language code, and parameters matching the template body.
+The `body` array contains the dynamic text values used in your approved WhatsApp template's body component.
+
+### Dynamic text header
+
+You can pass dynamic text values to a template header using the `header` argument.
+
+```php
+$response = WhatsApp::sendTemplate(
+    to: '919876543210',
+    templateName: 'welcome',
+    languageCode: 'en_US',
+    header: ['Kiran'],
+    body: ['Welcome to our service!'],
+);
+```
+
+### Dynamic URL button
+
+For templates containing a dynamic URL button, pass the button details using the `buttons` argument.
+
+```php
+$response = WhatsApp::sendTemplate(
+    to: '919876543210',
+    templateName: 'order_confirmation',
+    languageCode: 'en_US',
+    body: ['Your order is ready!'],
+    buttons: [
+        [
+            'type' => 'url',
+            'index' => 0,
+            'parameters' => ['ORD-1001'],
+        ],
+    ],
+);
+```
+
+The `index` represents the button's position in your approved template, starting from `0`. The parameter is the dynamic URL suffix.
+
+### Quick Reply button
+
+For templates containing a Quick Reply button:
+
+```php
+$response = WhatsApp::sendTemplate(
+    to: '919876543210',
+    templateName: 'order_status',
+    languageCode: 'en_US',
+    body: ['Your order has been shipped.'],
+    buttons: [
+        [
+            'type' => 'quick_reply',
+            'index' => 0,
+            'parameters' => ['ORDER_SHIPPED'],
+        ],
+    ],
+);
+```
+
+### Combine header, body, and buttons
+
+You can use all supported components in one template message:
+
+```php
+$response = WhatsApp::sendTemplate(
+    to: '919876543210',
+    templateName: 'order_confirmation',
+    languageCode: 'en_US',
+    header: ['Kiran'],
+    body: ['Your order is ready!'],
+    buttons: [
+        [
+            'type' => 'url',
+            'index' => 0,
+            'parameters' => ['ORD-1001'],
+        ],
+    ],
+);
+```
+
+All three arguments are optional. Pass an empty array or omit them when your template does not require those components.
+
+**Note:** Dynamic text headers are supported. Image, video, and document headers are not currently supported.
+
+**Button parameters**
+
+| Field | Description |
+|---|---|
+| `type` | Button type: `url` or `quick_reply` |
+| `index` | Zero-based button position in the approved template |
+| `parameters` | Dynamic URL suffix or Quick Reply payload |
+
+Important:
+- The button index must match the button's position in your approved WhatsApp template.
+- URL button parameters contain the dynamic URL suffix, not the complete URL.
+- Quick Reply parameters contain the payload associated with the button.
+- Only dynamic URL and Quick Reply button parameters are supported by this interface.
+- Use the correct language code configured for your approved template.
 
 Phone numbers should use international format with digits only, without spaces or a leading `+`.
 
-## Laravel Notifications
+## Laravel Notification Integration
 
-You can also send WhatsApp messages using Laravel's built-in Notification system.
+You can also send WhatsApp messages using Laravel's Notification system.
 
-### 1. Configure the WhatsApp phone number
+### 1. Add a WhatsApp phone number route
 
-Add the `routeNotificationForWhatsApp()` method to your User model:
+Your notifiable model must provide a phone number through `routeNotificationForWhatsApp()`.
 
 ```php
 public function routeNotificationForWhatsApp(): ?string
@@ -89,86 +192,93 @@ public function routeNotificationForWhatsApp(): ?string
 }
 ```
 
-Replace `phone` with the appropriate attribute in your model.
-
 ### 2. Create a notification
 
 ```bash
-php artisan make:notification OrderReadyNotification
+php artisan make:notification OrderConfirmation
 ```
 
-### 3. Send a text notification
-
-Inside `OrderReadyNotification.php`:
+### 3. Configure the notification
 
 ```php
 use Illuminate\Notifications\Notification;
 use kiran99\LaraWhatsApp\Channels\WhatsAppChannel;
 use kiran99\LaraWhatsApp\Messages\WhatsAppMessage;
 
-class OrderReadyNotification extends Notification
+class OrderConfirmation extends Notification
 {
-    public function via($notifiable): array
+    public function via(object $notifiable): array
     {
         return [WhatsAppChannel::class];
     }
 
-    public function toWhatsApp($notifiable): WhatsAppMessage
+    public function toWhatsApp(object $notifiable): WhatsAppMessage
     {
-        return WhatsAppMessage::text('Your order is ready!');
+        return WhatsAppMessage::template(
+            name: 'order_confirmation',
+            language: 'en_US',
+            header: [$notifiable->name],
+            body: ['Your order is ready!'],
+            buttons: [
+                [
+                    'type' => 'url',
+                    'index' => 0,
+                    'parameters' => ['ORD-1001'],
+                ],
+            ],
+        );
     }
 }
 ```
 
-Send the notification:
+### 4. Send the notification
 
 ```php
-$user->notify(new OrderReadyNotification());
+$user->notify(new OrderConfirmation());
 ```
 
-### 4. Send a template notification
+### Send a text notification
 
-You can also use approved WhatsApp templates:
+You can also send a normal text message through the notification channel.
 
 ```php
-public function toWhatsApp($notifiable): WhatsAppMessage
+public function toWhatsApp(object $notifiable): WhatsAppMessage
 {
-    return WhatsAppMessage::template(
-        'order_ready',
-        'en_US',
-        ['Kiran', 'ORD-1001']
+    return WhatsAppMessage::text(
+        'Hello! Welcome to our service.'
     );
 }
 ```
 
-The parameters should match the variables configured in your WhatsApp template.
-
-## Error Handling
+## Exception Handling
 
 The package provides two exceptions:
 
-- `WhatsAppConfigurationException` — missing or invalid configuration.
-- `WhatsAppException` — WhatsApp API or request errors.
+- `WhatsAppConfigurationException` – thrown when required configuration is missing or invalid.
+- `WhatsAppException` – thrown when a WhatsApp API request fails.
+
+Example:
 
 ```php
-use kiran99\LaraWhatsApp\Facades\WhatsApp;
-use kiran99\LaraWhatsApp\Exceptions\WhatsAppException;
 use kiran99\LaraWhatsApp\Exceptions\WhatsAppConfigurationException;
+use kiran99\LaraWhatsApp\Exceptions\WhatsAppException;
 
 try {
-    $response = WhatsApp::sendText(
-        '919876543210',
-        'Hello from Laravel!'
+    WhatsApp::sendText(
+        to: '919876543210',
+        message: 'Hello!'
     );
-} catch (WhatsAppConfigurationException | WhatsAppException $e) {
-    report($e);
+} catch (WhatsAppConfigurationException $e) {
+    // Handle configuration errors
+} catch (WhatsAppException $e) {
+    // Handle WhatsApp API errors
 }
 ```
 
 ## Security
 
-Keep your access token private. Never commit your `.env` file or API credentials to version control.
+Keep your WhatsApp access token private. Never commit your `.env` file or expose your access token in public repositories.
 
 ## License
 
-This package is open-sourced software licensed under the MIT license.
+This package is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).

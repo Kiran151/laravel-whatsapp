@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Http;
 use kiran99\LaraWhatsApp\Exceptions\WhatsAppConfigurationException;
 use kiran99\LaraWhatsApp\Exceptions\WhatsAppException;
 use kiran99\LaraWhatsApp\Facades\WhatsApp;
+use kiran99\LaraWhatsApp\WhatsAppClient;
 use kiran99\LaraWhatsApp\WhatsAppService;
 
 beforeEach(function () {
@@ -298,4 +299,67 @@ it('can send a message through the facade', function () {
 
     expect($response['messages'][0]['id'])
         ->toBe('wamid.facade123');
+});
+
+it('sends a template with URL and quick reply buttons', function () {
+    Http::fake([
+        '*' => Http::response([
+            'messages' => [
+                ['id' => 'wamid.test123'],
+            ],
+        ], 200),
+    ]);
+
+    $client = new WhatsAppClient(
+        accessToken: 'test-token',
+        phoneNumberId: '123456789',
+        apiVersion: 'v22.0',
+    );
+
+    $client->sendTemplate(
+        to: '911234567890',
+        templateName: 'order_ready',
+        languageCode: 'en_US',
+        header: ['Order Confirmation'],
+        parameters: ['Kiran'],
+        buttons: [
+            [
+                'type' => 'url',
+                'index' => 0,
+                'parameters' => ['ORD-1001'],
+            ],
+            [
+                'type' => 'quick_reply',
+                'index' => 1,
+                'parameters' => ['CONFIRM_ORDER'],
+            ],
+        ],
+    );
+
+    Http::assertSent(function ($request) {
+        $components = $request['template']['components'];
+
+        return $request['type'] === 'template'
+            && $request['template']['name'] === 'order_ready'
+
+            //header parameter
+            && $components[0]['type'] === 'header'
+            && $components[0]['parameters'][0]['text'] === 'Order Confirmation'
+
+            // Body parameter
+            && $components[1]['type'] === 'body'
+            && $components[1]['parameters'][0]['text'] === 'Kiran'
+
+            // Dynamic URL button
+            && $components[2]['type'] === 'button'
+            && $components[2]['sub_type'] === 'url'
+            && $components[2]['index'] === '0'      
+            && $components[2]['parameters'][0]['text'] === 'ORD-1001'
+
+            // Quick Reply button
+            && $components[3]['type'] === 'button'
+            && $components[3]['sub_type'] === 'quick_reply'
+            && $components[3]['index'] === '1'
+            && $components[3]['parameters'][0]['payload'] === 'CONFIRM_ORDER';
+    });
 });
