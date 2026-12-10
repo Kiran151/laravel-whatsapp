@@ -41,7 +41,9 @@ it('sends a template WhatsApp notification', function () {
             '919207610962',
             'order_ready',
             'en_US',
-            ['Kiran', 'ORD-1001']
+            [],
+            ['Kiran', 'ORD-1001'],
+            []
         );
 
     $channel = new WhatsAppChannel($whatsApp);
@@ -59,6 +61,7 @@ it('sends a template WhatsApp notification', function () {
             return WhatsAppMessage::template(
                 'order_ready',
                 'en_US',
+                [],
                 ['Kiran', 'ORD-1001']
             );
         }

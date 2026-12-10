@@ -92,10 +92,18 @@ it('sends a template message with parameters', function () {
     ]);
 
     $response = WhatsApp::sendTemplate(
-        '919876543210',
-        'order_ready',
-        'en_US',
-        ['Kiran', 'ORD-1001']
+        to: '919876543210',
+        templateName: 'order_ready',
+        languageCode: 'en_US',
+        header: ['Order Confirmation'],
+        body: ['Kiran', 'ORD-1001'],
+        buttons: [
+            [
+                'type' => 'url',
+                'index' => 0,
+                'parameters' => ['ORD-1001'],
+            ],
+        ]
     );
 
     expect($response)
@@ -103,18 +111,38 @@ it('sends a template message with parameters', function () {
         ->and($response['messages'][0]['id'])
         ->toBe('wamid.template123');
 
+    // Check the WhatsApp API request
     Http::assertSent(function (Request $request) {
+        $components = $request['template']['components'];
+
         return $request->url() ===
             'https://graph.facebook.com/v23.0/123456789/messages'
+
             && $request['messaging_product'] === 'whatsapp'
             && $request['to'] === '919876543210'
             && $request['type'] === 'template'
+
             && $request['template']['name'] === 'order_ready'
             && $request['template']['language']['code'] === 'en_US'
-            && $request['template']['components'][0]['type'] === 'body'
-            && $request['template']['components'][0]['parameters'][0]['type'] === 'text'
-            && $request['template']['components'][0]['parameters'][0]['text'] === 'Kiran'
-            && $request['template']['components'][0]['parameters'][1]['text'] === 'ORD-1001';
+
+            // Header component
+            && $components[0]['type'] === 'header'
+            && $components[0]['parameters'][0]['type'] === 'text'
+            && $components[0]['parameters'][0]['text'] === 'Order Confirmation'
+
+            // Body component
+            && $components[1]['type'] === 'body'
+            && $components[1]['parameters'][0]['type'] === 'text'
+            && $components[1]['parameters'][0]['text'] === 'Kiran'
+            && $components[1]['parameters'][1]['type'] === 'text'
+            && $components[1]['parameters'][1]['text'] === 'ORD-1001'
+
+            // URL button component
+            && $components[2]['type'] === 'button'
+            && $components[2]['sub_type'] === 'url'
+            && $components[2]['index'] === '0'
+            && $components[2]['parameters'][0]['type'] === 'text'
+            && $components[2]['parameters'][0]['text'] === 'ORD-1001';
     });
 });
 
@@ -321,7 +349,7 @@ it('sends a template with URL and quick reply buttons', function () {
         templateName: 'order_ready',
         languageCode: 'en_US',
         header: ['Order Confirmation'],
-        parameters: ['Kiran'],
+        body: ['Kiran'],
         buttons: [
             [
                 'type' => 'url',
@@ -353,7 +381,7 @@ it('sends a template with URL and quick reply buttons', function () {
             // Dynamic URL button
             && $components[2]['type'] === 'button'
             && $components[2]['sub_type'] === 'url'
-            && $components[2]['index'] === '0'      
+            && $components[2]['index'] === '0'
             && $components[2]['parameters'][0]['text'] === 'ORD-1001'
 
             // Quick Reply button

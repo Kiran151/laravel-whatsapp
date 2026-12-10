@@ -58,7 +58,9 @@ it('sends a WhatsApp template notification through Laravel notification system',
             '919207610962',
             'order_ready',
             'en_US',
-            ['Kiran', 'ORD-1001']
+            [],
+            ['Kiran', 'ORD-1001'],
+            []
         );
 
     $this->app->instance(WhatsAppService::class, $whatsApp);
@@ -83,7 +85,9 @@ it('sends a WhatsApp template notification through Laravel notification system',
             return WhatsAppMessage::template(
                 'order_ready',
                 'en_US',
-                ['Kiran', 'ORD-1001']
+                [],
+                ['Kiran', 'ORD-1001'],
+                []
             );
         }
     };
