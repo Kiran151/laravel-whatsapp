@@ -54,7 +54,7 @@ You can find your access token and phone number ID in your Meta Developer App.
 use kiran99\LaraWhatsApp\Facades\WhatsApp;
 
 $response = WhatsApp::sendText(
-    to: '919876543210',
+    to: '911234567890',
     message: 'Hello! Welcome to our service.'
 );
 ```
@@ -67,7 +67,7 @@ The phone number must include the country code without `+` or spaces.
 use kiran99\LaraWhatsApp\Facades\WhatsApp;
 
 $response = WhatsApp::sendTemplate(
-    to: '919876543210',
+    to: '911234567890',
     templateName: 'order_confirmation',
     languageCode: 'en_US',
     body: [
@@ -85,7 +85,7 @@ You can pass dynamic text values to a template header using the `header` argumen
 
 ```php
 $response = WhatsApp::sendTemplate(
-    to: '919876543210',
+    to: '911234567890',
     templateName: 'welcome',
     languageCode: 'en_US',
     header: ['Kiran'],
@@ -99,7 +99,7 @@ For templates containing a dynamic URL button, pass the button details using the
 
 ```php
 $response = WhatsApp::sendTemplate(
-    to: '919876543210',
+    to: '911234567890',
     templateName: 'order_confirmation',
     languageCode: 'en_US',
     body: ['Your order is ready!'],
@@ -121,7 +121,7 @@ For templates containing a Quick Reply button:
 
 ```php
 $response = WhatsApp::sendTemplate(
-    to: '919876543210',
+    to: '911234567890',
     templateName: 'order_status',
     languageCode: 'en_US',
     body: ['Your order has been shipped.'],
@@ -141,7 +141,7 @@ You can use all supported components in one template message:
 
 ```php
 $response = WhatsApp::sendTemplate(
-    to: '919876543210',
+    to: '911234567890',
     templateName: 'order_confirmation',
     languageCode: 'en_US',
     header: ['Kiran'],
@@ -265,7 +265,7 @@ use kiran99\LaraWhatsApp\Exceptions\WhatsAppException;
 
 try {
     WhatsApp::sendText(
-        to: '919876543210',
+        to: '911234567890',
         message: 'Hello!'
     );
 } catch (WhatsAppConfigurationException $e) {
